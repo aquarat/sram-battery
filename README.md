@@ -97,7 +97,15 @@ The site is a static-assets-only [Cloudflare Worker](https://developers.cloudfla
 `npm run build` produces `dist/`, which is served as-is, with response headers
 from `public/_headers`. `wrangler.jsonc` attaches the custom domain for the
 public instance; to run your own copy, change `name` and `routes` and run
-`npm run deploy` with your own Cloudflare credentials. Any static host works too,
+`npm run deploy` with your own Cloudflare credentials.
+
+The public instance deploys from Forgejo Actions
+(`.forgejo/workflows/deploy.yml`): every push runs the parser and browser tests,
+and a push to `main` then deploys and checks the live site
+(`npm run verify:deployment -- <url>` compares every served file with the build
+and checks the headers, then the browser tests run against the live URL). The
+workflow needs a repository secret `CLOUDFLARE_API_TOKEN` and a variable
+`CLOUDFLARE_ACCOUNT_ID`. Any static host works too,
 as long as it serves the headers in `public/_headers` and `.wasm` files as
 `application/wasm`.
 

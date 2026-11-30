@@ -10,6 +10,7 @@
     "test": "node --test test/*.test.js",
     "test:browser": "npm run build && playwright test",
     "deploy": "npm run build && wrangler deploy",
+    "verify:deployment": "node scripts/verify-deployment.mjs",
     "preview": "vite preview --host 127.0.0.1"
   },
   "dependencies": {

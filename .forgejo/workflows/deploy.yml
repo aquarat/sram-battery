@@ -1,0 +1,88 @@
+# Checks every push; deploys main to Cloudflare Workers and verifies the live site.
+# Needs the repository secret CLOUDFLARE_API_TOKEN (Workers Scripts/Routes write on
+# the one account and zone) and the variable CLOUDFLARE_ACCOUNT_ID.
+name: Check and deploy
+
+on:
+  push:
+    branches: ['**']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# One production site: never run two deploys at once.
+concurrency:
+  group: sram-battery-deploy
+  cancel-in-progress: false
+
+env:
+  CI: 'true'
+  WRANGLER_SEND_METRICS: 'false'
+  SITE_URL: https://sram-battery.aquarat.co.uk
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+
+      - name: Install pinned dependencies and Chromium
+        run: |
+          npm ci --no-audit --no-fund
+          apt-get update
+          apt-get install -y --no-install-recommends chromium
+
+      - name: Parser tests
+        run: npm test
+
+      - name: Build and browser tests
+        env:
+          PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH: /usr/bin/chromium
+        run: npm run test:browser
+
+      - name: Check main has not moved since this run started
+        id: current
+        if: forgejo.event_name != 'pull_request' && forgejo.ref == 'refs/heads/main'
+        env:
+          FORGEJO_TOKEN: ${{ forgejo.token }}
+          REPO_URL: ${{ forgejo.server_url }}/${{ forgejo.repository }}.git
+        shell: bash
+        run: |
+          set -euo pipefail
+          export GIT_CONFIG_COUNT=1
+          export GIT_CONFIG_KEY_0="http.${REPO_URL}.extraheader"
+          export GIT_CONFIG_VALUE_0="Authorization: Basic $(printf 'x-access-token:%s' "$FORGEJO_TOKEN" | base64 -w0)"
+          latest=$(git ls-remote "$REPO_URL" refs/heads/main | cut -f1)
+          test -n "$latest"
+          if [[ "$latest" == "$(git rev-parse HEAD)" ]]; then
+            echo 'deploy=true' >> "$GITHUB_OUTPUT"
+          else
+            echo 'main has moved on; a newer run will deploy it.'
+          fi
+
+      - name: Deploy to Cloudflare Workers
+        if: steps.current.outputs.deploy == 'true'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+        run: npx wrangler deploy
+
+      - name: Verify the live site serves this build
+        if: steps.current.outputs.deploy == 'true'
+        run: npm run verify:deployment -- "$SITE_URL"
+
+      - name: Browser tests against the live site
+        if: steps.current.outputs.deploy == 'true'
+        env:
+          DEPLOYMENT_URL: ${{ env.SITE_URL }}
+          PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH: /usr/bin/chromium
+        run: npx playwright test
