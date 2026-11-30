@@ -1,0 +1,23 @@
+{
+  "name": "sram-battery",
+  "version": "0.1.0",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host 127.0.0.1",
+    "build": "vite build",
+    "test": "node --test test/*.test.js",
+    "test:browser": "npm run build && playwright test",
+    "deploy": "npm run build && wrangler deploy",
+    "preview": "vite preview --host 127.0.0.1"
+  },
+  "dependencies": {
+    "zxing-wasm": "3.1.8"
+  },
+  "devDependencies": {
+    "vite": "^7.3.0",
+    "wrangler": "^4.0.0",
+    "@playwright/test": "^1.56.0"
+  }
+}
