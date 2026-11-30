@@ -9,6 +9,13 @@ test('typical AXS serial: vendor/week/year/sequence', () => {
   assert.equal(result.vendor, '38');
   assert.equal(result.sequence, '00001');
 });
+test('real AXS battery 3814104729: week 14, 2021 (2011 predates eTap, 2031 is in the future)', () => {
+  const result = parseBatteryCode('3814104729', now);
+  assert.deepEqual(result.date, { year: 2021, week: 14, inferred: true });
+  assert.deepEqual(result.years, [2021]);
+  assert.equal(result.vendor, '38');
+  assert.equal(result.sequence, '04729');
+});
 test('a 2018 battery uses digit 8, not digits in its sequence', () => {
   const result = parseBatteryCode('3824802018', now);
   assert.equal(result.date.year, 2018);

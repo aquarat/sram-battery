@@ -41,8 +41,10 @@ eTap introduction) to the device's current year. A single candidate is explicitl
 labelled “likely”; multiple candidates are displayed together. No assumption
 about ISO versus another week-numbering convention is made.
 
-Example `3849300001` → `38 · 49 · 3 · 00001` → week 49, likely 2023
-when read in 2026.
+Example `3814104729` → `38 · 14 · 1 · 04729` → week 14, likely 2021
+when read in 2026 (2011 predates eTap and 2031 is in the future). This is a real
+AXS battery; its photo is a test fixture
+([test/fixtures/axs-battery-3814104729.jpg](test/fixtures/axs-battery-3814104729.jpg)).
 
 Example `3802602871` → week 2, 2016 **or** 2026 when read in 2026.
 This is the real Data Matrix on a battery photographed in an SRAM regulatory
@@ -77,13 +79,14 @@ npm run test:browser   # production build + Playwright (Chromium, phone viewport
 other response headers as deployment. Install the browser once with
 `npx playwright install chromium`.
 
-The parser tests cover a typical serial, a 2018 serial, decade ambiguity and
-rollover, unknown text, invalid weeks and raw-input preservation. The browser
-tests cover synthetic QR/Data Matrix images, live-camera frame decoding with
-camera shutdown, camera denial with manual fallback, inert raw input,
-persistence/export, mobile overflow, the CSP, and that no third-party requests are
-made. One more test decodes SRAM's real battery photograph; that image is not
-redistributed here, so the test is skipped unless you add it
+The parser tests cover a real battery's serial, a typical and a 2018 serial,
+decade ambiguity and rollover, unknown text, invalid weeks and raw-input
+preservation. The browser tests decode a phone photo of a real AXS battery (as a
+chosen photo and as live-camera frames, checking the camera is released), and
+cover synthetic QR/Data Matrix images, camera denial with manual fallback, inert
+raw input, persistence/export, mobile overflow, the CSP, and that no third-party
+requests are made. One more test decodes SRAM's own battery photograph; that
+image is not redistributed here, so the test is skipped unless you add it
 (see [test/fixtures/README.md](test/fixtures/README.md)).
 
 Chromium's mobile emulation is not iOS WebKit. The app uses iOS-compatible

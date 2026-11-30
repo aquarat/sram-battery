@@ -3,23 +3,16 @@ import { existsSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { prepareZXingModule, writeBarcode } from 'zxing-wasm/writer';
 
-// SRAM's photograph is not redistributed with the source; see test/fixtures/README.md.
-const photo = new URL('../fixtures/sram-regulatory-battery.jpg', import.meta.url);
-const hasPhoto = existsSync(photo);
+// A real AXS battery photographed on a phone (metadata stripped); see test/fixtures/README.md.
+const battery = new URL('../fixtures/axs-battery-3814104729.jpg', import.meta.url);
+// SRAM's regulatory photograph is not redistributed with the source; the test using it is
+// skipped unless it has been added locally.
+const sramPhoto = new URL('../fixtures/sram-regulatory-battery.jpg', import.meta.url);
 prepareZXingModule({
   overrides: { wasmBinary: await readFile(new URL('../../node_modules/zxing-wasm/dist/writer/zxing_writer.wasm', import.meta.url)) },
 });
 
-// Camera frames for the live-scan test: the real photo when present, otherwise a generated
-// light-on-dark Data Matrix with the same payload.
-async function cameraFrame() {
-  if (hasPhoto) return { mimeType: 'image/jpeg', bytes: await readFile(photo) };
-  const output = await writeBarcode('3802602871', { format: 'DataMatrix', scale: 12, invert: true });
-  return { mimeType: 'image/png', bytes: Buffer.from(await output.image.arrayBuffer()) };
-}
-
-test('real SRAM inverted Data Matrix photo decodes entirely on-device', async ({ page }) => {
-  test.skip(!hasPhoto, 'SRAM photo fixture not present (see test/fixtures/README.md)');
+test('real AXS battery photo decodes entirely on-device, saves and exports', async ({ page }) => {
   const errors = [], external = [];
   const origin = new URL(process.env.DEPLOYMENT_URL || 'http://127.0.0.1:4187').origin;
   page.on('pageerror', error => errors.push(error.message));
@@ -28,10 +21,10 @@ test('real SRAM inverted Data Matrix photo decodes entirely on-device', async ({
   });
   await page.clock.setFixedTime(new Date('2026-11-28T12:00:00Z'));
   await page.goto('/');
-  await page.locator('#photo').setInputFiles(photo.pathname);
-  await expect(page.locator('#raw')).toHaveText('3802602871');
+  await page.locator('#photo').setInputFiles(battery.pathname);
+  await expect(page.locator('#raw')).toHaveText('3814104729');
   await expect(page.locator('#format')).toHaveText('DataMatrix');
-  await expect(page.locator('#date')).toHaveText('Week 2 · 2016 or 2026');
+  await expect(page.locator('#date')).toHaveText('Week 14 · likely 2021');
   await page.locator('#nickname').fill('Blue dot');
   await page.locator('#condition').fill('Short runtime');
   await page.locator('#save').click();
@@ -39,13 +32,23 @@ test('real SRAM inverted Data Matrix photo decodes entirely on-device', async ({
   await expect(page.locator('#saved')).toContainText('Blue dot');
   await expect(page.locator('#saved')).toContainText('Short runtime');
   await page.getByRole('button', { name: 'View / edit' }).click();
-  await expect(page.locator('#raw')).toHaveText('3802602871');
+  await expect(page.locator('#raw')).toHaveText('3814104729');
   const download = page.waitForEvent('download');
   await page.locator('#export').click();
   expect((await download).suggestedFilename()).toContain('sram-batteries-');
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   expect(errors).toEqual([]);
   expect(external).toEqual([]);
+});
+
+test('SRAM regulatory photo keeps the 2016 / 2026 ambiguity', async ({ page }) => {
+  test.skip(!existsSync(sramPhoto), 'SRAM photo fixture not present (see test/fixtures/README.md)');
+  await page.clock.setFixedTime(new Date('2026-11-28T12:00:00Z'));
+  await page.goto('/');
+  await page.locator('#photo').setInputFiles(sramPhoto.pathname);
+  await expect(page.locator('#raw')).toHaveText('3802602871');
+  await expect(page.locator('#format')).toHaveText('DataMatrix');
+  await expect(page.locator('#date')).toHaveText('Week 2 · 2016 or 2026');
 });
 
 test('QR and inverted Data Matrix fixtures both decode', async ({ page }) => {
@@ -65,8 +68,7 @@ test('QR and inverted Data Matrix fixtures both decode', async ({ page }) => {
 });
 
 test('live camera frames decode and release the camera on success', async ({ page }) => {
-  const frame = await cameraFrame();
-  const dataURL = `data:${frame.mimeType};base64,${frame.bytes.toString('base64')}`;
+  const dataURL = `data:image/jpeg;base64,${(await readFile(battery)).toString('base64')}`;
   await page.addInitScript(dataURL => {
     navigator.mediaDevices.getUserMedia = async () => {
       const image = new Image();
@@ -89,7 +91,7 @@ test('live camera frames decode and release the camera on success', async ({ pag
   }, dataURL);
   await page.goto('/');
   await page.locator('#start').click();
-  await expect(page.locator('#raw')).toHaveText('3802602871');
+  await expect(page.locator('#raw')).toHaveText('3814104729');
   expect(await page.evaluate(() => window.testTrack.readyState)).toBe('ended');
   await expect(page.locator('#stop')).toBeHidden();
   await expect(page.locator('#start')).toBeVisible();
